@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>NexChess — analisis catur offline</title>
+    <meta
+      name="description"
+      content="Analisis catur offline di peramban: Stockfish 19 berjalan di perangkat, tanpa APK dan tanpa internet."
+    />
+    <meta name="theme-color" content="#0f1115" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="assets/icons/favicon.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="NexChess" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">♞</span>
+          <span class="brand-text">
+            <strong>NexChess</strong>
+            <small>Analisis catur offline · Stockfish 19</small>
+          </span>
+        </div>
+        <div class="topbar-status">
+          <span id="engine-status" class="engine-badge" data-state="idle">Belum dimuat</span>
+          <span id="game-state" class="game-state"></span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="action-analysis" class="primary" data-active="false">Mulai analisis</button>
+          <button type="button" id="action-float">Panel mengambang</button>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="column board-column" aria-label="Papan">
+          <div class="board-wrap">
+            <div id="board" class="board"></div>
+            <div class="eval-rail" aria-hidden="true">
+              <div class="eval-track"><span id="eval-bar-white" class="eval-fill"></span></div>
+            </div>
+          </div>
+
+          <div class="board-bar">
+            <span id="eval-score" class="big-score">–</span>
+            <span id="eval-depth" class="depth"></span>
+            <span id="eval-verdict" class="verdict"></span>
+          </div>
+
+          <div class="board-toolbar">
+            <button type="button" id="action-undo">Undo</button>
+            <button type="button" id="action-reset">Reset</button>
+            <button type="button" id="action-flip">Putar papan</button>
+            <button type="button" id="action-load-fen">Muat FEN</button>
+            <button type="button" id="action-copy-fen">Salin FEN</button>
+          </div>
+
+          <p class="fen-line"><span class="muted">FEN:</span> <code id="current-fen"></code></p>
+        </section>
+
+        <aside class="column side-column" aria-label="Analisis">
+          <section class="card">
+            <h2>Pengaturan mesin</h2>
+            <div class="setting">
+              <label for="setting-depth">Kedalaman maksimum</label>
+              <input type="range" id="setting-depth" min="6" max="24" step="1" />
+              <output id="setting-depth-value"></output>
+            </div>
+            <div class="setting">
+              <label for="setting-multipv">Jumlah variasi (Multi-PV)</label>
+              <input type="range" id="setting-multipv" min="1" max="4" step="1" />
+              <output id="setting-multipv-value"></output>
+            </div>
+            <div class="setting">
+              <label for="setting-time">Waktu berpikir</label>
+              <input type="range" id="setting-time" min="0.2" max="5" step="0.1" />
+              <output id="setting-time-value"></output>
+            </div>
+            <div class="setting">
+              <label for="setting-mindepth">Kedalaman minimum untuk verdict</label>
+              <input type="range" id="setting-mindepth" min="4" max="30" step="1" value="12" />
+              <output id="setting-mindepth-value"></output>
+            </div>
+            <label class="check"><input type="checkbox" id="setting-book" checked /> Tandai langkah pembukaan built-in sebagai Book</label>
+            <p class="muted small">Mesin berhenti pada kedalaman atau waktu, mana yang lebih dulu. Analisis dibatalkan saat posisi berubah.</p>
+          </section>
+
+          <section class="card">
+            <h2>Variasi terbaik</h2>
+            <div id="lines" class="lines"></div>
+          </section>
+
+          <section class="card">
+            <h2>Ancaman</h2>
+            <div id="threats" class="threats"></div>
+            <p class="muted small">Dibaca dari aturan catur posisi ini, bukan dari mesin, jadi tersedia sebelum hasil pertama.</p>
+          </section>
+
+          <section class="card">
+            <h2>Penilaian langkah</h2>
+            <div id="review" class="review"></div>
+          </section>
+        </aside>
+      </main>
+
+      <footer class="footer">
+        <p>
+          NexChess web · GPL-3.0 · Stockfish 19 (WASM lite single-thread) berjalan sepenuhnya di perangkat.
+          Tanpa izin internet, tanpa akun.
+        </p>
+      </footer>
+    </div>
+
+    <div class="floating-layer" id="floating-layer">
+      <section id="floating-panel" class="floating-panel" data-mode="compact" hidden aria-label="Panel analisis mengambang"></section>
+    </div>
+
+    <dialog id="fen-dialog" class="dialog">
+      <form method="dialog">
+        <h2>Muat FEN</h2>
+        <input type="text" id="fen-input" placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" spellcheck="false" />
+        <p id="fen-error" class="error"></p>
+        <div class="dialog-actions">
+          <button type="button" id="fen-cancel">Batal</button>
+          <button type="button" id="fen-apply" class="primary">Muat</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="promotion-dialog" class="dialog">
+      <form method="dialog">
+        <h2>Promosi</h2>
+        <p class="muted">Pilih bidak promosi.</p>
+        <div class="promotion-grid">
+          <button type="button" data-promotion="q">♕ Menteri</button>
+          <button type="button" data-promotion="r">♖ Benteng</button>
+          <button type="button" data-promotion="b">♗ Uskup</button>
+          <button type="button" data-promotion="n">♘ Kuda</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

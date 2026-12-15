@@ -6,6 +6,9 @@ A native Android chess analysis application, built with Kotlin and Jetpack Compo
 
 **Current stage: Phase 1.** Stockfish 19 runs on the device, fully offline.
 
+There is also a browser build of the same analyser in `web/` - an installable web app
+that needs no APK and no signing. See [Web app (PWA)](#web-app-pwa-no-apk) below.
+
 ## What works now
 
 - Interactive board with full legal move validation, including castling, en passant,
@@ -80,6 +83,46 @@ machine, so uninstall an older build before installing a newer one.
 
 Each run also uploads `ui-screenshots`: the main screens rendered on the JVM with
 Robolectric at several sizes. They help review layout but do not replace a device test.
+
+## Web app (PWA, no APK)
+
+The same analysis is also available as an installable web app in `web/`, for when
+installing an APK is not possible or not wanted. Stockfish 19 still runs on the device -
+the WebAssembly build, inside a Web Worker - so it works offline. The analysis features
+come with it: threat detection read from the chess rules, verdicts for the moves you play,
+recommendation arrows with the continuation trail, and a compact/expanded analysis panel.
+
+Three things differ from the Android app, and they are worth stating plainly:
+
+- **The floating window is a panel inside the page**, not a window over other apps. A web
+  page cannot draw over other applications, and `SYSTEM_ALERT_WINDOW` has no browser
+  equivalent; `web/js/floating.js` keeps the content and the compact/expanded modes.
+- **It has to be served over HTTPS** (or `localhost`) for the service worker to register
+  and the app to be installable. A copy opened from `file://` runs but never installs or
+  caches, so it will not work offline.
+- The engine is the **lite single-threaded** WebAssembly build, about 1.8 MB, rather than
+  the full neural network. The full browser build is roughly 99 MB, which is impractical to
+  precache; the lite single-threaded build also needs no cross-origin isolation headers,
+  so it runs from any static host.
+
+It needs Node 20 or newer and nothing else:
+
+```bash
+cd web
+npm install
+npm run serve      # http://localhost:8080
+```
+
+On Android, open that address in Chrome, then menu - **Add to Home screen**. `web/README.md`
+documents the tests, the build, and every hosting option.
+
+**GitHub Pages is not available for this repository.** It is private and the account is on
+the Free plan, so enabling it is refused with HTTP 422 ("Your current plan does not support
+GitHub Pages for this repository"). The **Web PWA** workflow therefore always builds the
+site and uploads the finished `dist/` directory as an artifact, and its Pages job stays
+behind the repository variable `NEXCHESS_PAGES_ENABLED` until the repository is made
+public, the plan is upgraded, or another static host is used. `web/README.md` lists those
+options and how to turn publishing on.
 
 ## Build locally
 

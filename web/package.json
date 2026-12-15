@@ -1,0 +1,23 @@
+{
+  "name": "nexchess-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NexChess as an offline installable web app (PWA): Stockfish 19 in the browser, no APK and no signing.",
+  "license": "GPL-3.0",
+  "scripts": {
+    "test": "node --test",
+    "test:pwa": "node --test tests/pwa.test.mjs",
+    "test:browser": "node tests/browser.e2e.mjs",
+    "build": "node build.mjs",
+    "icons": "node tools/make-icons.mjs",
+    "serve": "node serve.mjs",
+    "verify": "node --test && node build.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.11.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

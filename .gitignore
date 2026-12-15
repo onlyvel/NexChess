@@ -12,3 +12,6 @@ captures/
 *.jks
 *.keystore
 .DS_Store
+
+# web build output
+dist/
