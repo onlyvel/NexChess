@@ -130,6 +130,13 @@ try {
   );
 
   // --- analysis with the real engine -------------------------------------
+  // The search stops at the configured depth or when the think time is up, whichever
+  // comes first, and the default is 1.5 s. Give it a think time long enough that the
+  // depth cap, not the clock, ends the search, so the review below does not depend on how
+  // fast the machine running this test happens to be.
+  await page.evaluate(() => {
+    window.nexchess.state.settings.moveTimeSeconds = 8;
+  });
   const startedAt = Date.now();
   await page.click('#action-analysis');
   const ready = await waitFor(page, () => window.nexchess?.state?.engineState === 'ready', {
@@ -162,19 +169,44 @@ try {
   await page.screenshot({ path: join(SHOTS, '01-analysis.png') });
 
   // --- play a move: review verdict ---------------------------------------
+  // The review compares the evaluation of the position before the move with the one the
+  // move produced, so the move has to be played with a settled evaluation in hand. Waiting
+  // for the search of the current position to finish, at a depth a verdict is allowed to
+  // use, is what a player does too - and it keeps this test off the machine's speed.
+  const settled = await waitFor(page, () => {
+    const state = window.nexchess?.state;
+    if (!state || state.searching) return null;
+    const depth = state.lines.find((line) => line.multiPv === 1)?.depth ?? 0;
+    return depth >= state.thresholds.minimumDepth ? depth : null;
+  }, { label: 'the search of the current position to settle' });
+  record('the engine reaches the depth a verdict needs', settled >= 12, `d${settled}`);
+
   await page.evaluate(() => window.nexchess.playMove('e2e4'));
   const fen = await waitFor(page, () => (window.nexchess.state.moves.length === 1 ? window.nexchess.state.fen : null), {
     label: 'the move to be played',
   });
   record('a move can be played on the board', fen.startsWith('rnbqkbnr/pppppppp/8/8/4P3'), fen.split(' ')[0]);
 
-  const badge = await waitFor(page, () => document.querySelector('#review .badge')?.textContent ?? null, {
-    label: 'a move verdict',
-    timeout: 120000,
-  });
   const V = ['Terbaik', 'Sangat baik', 'Baik', 'Pembukaan', 'Kurang tepat', 'Kesalahan', 'Blunder'];
-  record('the played move gets a quality verdict', V.includes(badge), badge);
-  record('the opening book keeps 1.e4 out of the mistakes', badge === 'Pembukaan', badge);
+  let badge = null;
+  try {
+    badge = await waitFor(page, () => document.querySelector('#review .badge')?.textContent ?? null, {
+      label: 'a move verdict',
+      timeout: 120000,
+    });
+    record('the played move gets a quality verdict', V.includes(badge), badge);
+    record('the opening book keeps 1.e4 out of the mistakes', badge === 'Pembukaan', badge);
+  } catch (error) {
+    // Report what the app actually reached instead of only a timeout.
+    const state = await page.evaluate(() => ({
+      engine: window.nexchess?.state?.engineState,
+      depth: window.nexchess?.state?.lines?.[0]?.depth ?? null,
+      threshold: window.nexchess?.state?.thresholds?.minimumDepth,
+      positions: window.nexchess?.state?.results?.size,
+    })).catch(() => ({}));
+    record('the played move gets a quality verdict', false, `no verdict; state ${JSON.stringify(state)}`);
+    record('the opening book keeps 1.e4 out of the mistakes', false, 'not reached');
+  }
 
   const lastScore = await page.evaluate(() => window.nexchess.state.results.size);
   record('results are remembered per position', lastScore >= 1, `${lastScore} positions`);

@@ -391,6 +391,7 @@ class NexChessApp {
         onUpdate: (lines) => {
           if (token !== this.token) return;
           this.applyLines(fen, lines);
+          this.rememberResult(key);
           this.render();
         },
       });
@@ -398,13 +399,7 @@ class NexChessApp {
       this.applyLines(fen, result.lines);
       this.state.bestMove = result.bestMove;
       this.state.bestMoveSan = result.bestMove ? sanOf(fen, result.bestMove) : null;
-      const top = this.state.lines[0];
-      this.state.results.set(key, {
-        score: top?.score ?? null,
-        depth: top?.depth ?? null,
-        bestMove: result.bestMove,
-        lines: this.state.lines,
-      });
+      this.rememberResult(key);
       this.judgePending();
       if (result.bestMove) {
         this.state.vulnerable = vulnerableAfterMove(fen, result.bestMove);
@@ -416,6 +411,30 @@ class NexChessApp {
       this.state.searching = false;
       this.render();
     }
+  }
+
+  /**
+   * Keeps the deepest evaluation seen so far for a position.
+   *
+   * A search only finishes when it reaches the configured depth or the think time runs
+   * out. Remembering the position only at that point meant a move played while the engine
+   * was still thinking was never reviewed at all: `playMove` finds nothing to compare the
+   * move against, so the verdict is silently missing rather than withheld. Recording every
+   * update keeps the deepest line for the position, so such a move is still judged from the
+   * depth that had really been reached - and `classifyMove` still refuses a verdict when
+   * that depth is below the configured minimum, because nothing is guessed.
+   */
+  rememberResult(key) {
+    const top = this.state.lines.find((line) => line.multiPv === 1) ?? this.state.lines[0];
+    if (!top?.score) return;
+    const previous = this.state.results.get(key);
+    if (previous && (previous.depth ?? -1) >= (top.depth ?? -1)) return;
+    this.state.results.set(key, {
+      score: top.score,
+      depth: top.depth ?? null,
+      bestMove: this.state.bestMove,
+      lines: this.state.lines,
+    });
   }
 
   applyLines(fen, lines) {
