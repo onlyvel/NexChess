@@ -1,5 +1,6 @@
 package com.nexchess.domain.settings
 
+import com.nexchess.domain.analysis.MoveQualityThresholds
 import kotlinx.coroutines.flow.Flow
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
@@ -11,6 +12,8 @@ data class UserSettings(
     val showEngineArrows: Boolean = true,
     val analysis: AnalysisLimits = AnalysisLimits(),
     val floating: FloatingSettings = FloatingSettings(),
+    /** How much evaluation a move may give away before it is called a mistake. */
+    val quality: MoveQualityThresholds = MoveQualityThresholds(),
 )
 
 /** Options of the floating analysis window. Arrows on/off is [UserSettings.showEngineArrows]. */
@@ -58,4 +61,10 @@ interface SettingsRepository {
     suspend fun setShowAlternativeArrows(show: Boolean)
 
     suspend fun setFloatingExpandedByDefault(expanded: Boolean)
+
+    /**
+     * Move quality thresholds. Implementations that store settings persist these;
+     * the default body keeps a read-only implementation working unchanged.
+     */
+    suspend fun setMoveQualityThresholds(thresholds: MoveQualityThresholds) = Unit
 }

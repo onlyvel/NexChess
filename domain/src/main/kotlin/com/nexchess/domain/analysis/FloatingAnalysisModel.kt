@@ -45,6 +45,12 @@ data class FloatingAnalysisModel(
     val lines: List<LineSummary>,
     val arrows: List<BoardArrow>,
     val error: String?,
+    /** Threats against the side to move, from the chess rules of this position. */
+    val threats: ThreatReport? = null,
+    /** Pieces the recommended move would leave en prise, when that was worked out. */
+    val vulnerableAfterBest: List<AttackedPiece> = emptyList(),
+    /** The verdict for the move that led to this position, when it could be judged. */
+    val lastMove: MoveAssessment? = null,
 ) {
     val hasResult: Boolean get() = evalText != null
 
@@ -91,6 +97,9 @@ data class FloatingAnalysisModel(
                 },
                 arrows = arrows,
                 error = current.error,
+                threats = current.threats,
+                vulnerableAfterBest = current.vulnerableAfterBest,
+                lastMove = current.lastMove,
             )
         }
 

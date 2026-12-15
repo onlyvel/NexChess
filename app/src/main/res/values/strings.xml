@@ -173,4 +173,18 @@
     <string name="position_load_analyse">Load and analyse</string>
     <string name="position_loaded">Position loaded.</string>
     <string name="position_note">Only positions you enter or the NexChess board are analysed. A new position cancels the running search and clears the arrows.</string>
+    <!-- Move quality and threats -->
+    <string name="floating_last_move">Last move %1$s \u2014 %2$s%3$s</string>
+    <string name="floating_loss_suffix"> (-%1$d cp)</string>
+    <string name="quality_best">Best move</string>
+    <string name="quality_excellent">Excellent</string>
+    <string name="quality_good">Good</string>
+    <string name="quality_book">Book</string>
+    <string name="quality_inaccuracy">Inaccuracy</string>
+    <string name="quality_mistake">Mistake</string>
+    <string name="quality_blunder">Blunder</string>
+    <string name="floating_threats">At risk: %1$s on %2$s (%3$d cp)</string>
+    <string name="floating_threats_check">King attacked by %1$d piece(s)</string>
+    <string name="floating_threats_reply">Watch out: %1$s threatens %2$s (%3$d cp)</string>
+    <string name="floating_vulnerable">%1$s would leave the %2$s on %3$s to be taken</string>
 </resources>

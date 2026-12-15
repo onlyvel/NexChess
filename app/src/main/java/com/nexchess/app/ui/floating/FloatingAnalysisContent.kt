@@ -37,8 +37,10 @@ import androidx.compose.ui.unit.dp
 import com.nexchess.app.R
 import com.nexchess.app.ui.components.ChessBoard
 import com.nexchess.domain.analysis.FloatingAnalysisModel
+import com.nexchess.domain.analysis.MoveQuality
 import com.nexchess.domain.analysis.RunStatus
 import com.nexchess.domain.analysis.Verdict
+import com.nexchess.domain.chess.PieceType
 import com.nexchess.domain.chess.Position
 import com.nexchess.domain.overlay.FloatingLayoutSpec
 import kotlinx.coroutines.flow.StateFlow
@@ -195,6 +197,11 @@ private fun Summary(ui: FloatingUi, expanded: Boolean) {
                 color = if (model.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("floating-empty"),
             )
+            if (model.error == null) {
+                // Threats come from the rules of the position, so they are already
+                // known before the engine has said anything.
+                ReviewLines(model, expanded = expanded, engineAnswered = false)
+            }
             return
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
@@ -229,7 +236,105 @@ private fun Summary(ui: FloatingUi, expanded: Boolean) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        ReviewLines(model, expanded = expanded, engineAnswered = true)
     }
+}
+
+/**
+ * The move that led here and the threats around it. The verdict for the move and
+ * the threat list are both optional: nothing is shown when the engine has not
+ * reached the depth a verdict needs, or when the position holds no threat.
+ */
+@Composable
+private fun ReviewLines(model: FloatingAnalysisModel, expanded: Boolean, engineAnswered: Boolean) {
+    val quality = model.lastMove
+    if (engineAnswered && quality != null) {
+        Text(
+            stringResource(
+                R.string.floating_last_move,
+                quality.san,
+                qualityName(quality.quality),
+                if (quality.lossCp > 0) stringResource(R.string.floating_loss_suffix, quality.lossCp) else "",
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (quality.isMistakeOrWorse) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("floating-quality"),
+        )
+    }
+    if (!expanded) return
+    val threats = model.threats
+    threats?.losingMaterial?.maxByOrNull { it.expectedGain }?.let { piece ->
+        Text(
+            stringResource(
+                R.string.floating_threats,
+                pieceName(piece.piece.type),
+                piece.square.name,
+                piece.expectedGain,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("floating-threats"),
+        )
+    }
+    if (threats != null && threats.kingInCheck) {
+        Text(
+            stringResource(R.string.floating_threats_check, threats.kingAttackers.size),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag("floating-threats-check"),
+        )
+    }
+    threats?.dangerousReplies?.maxByOrNull { it.gain }?.let { reply ->
+        Text(
+            stringResource(
+                R.string.floating_threats_reply,
+                reply.san,
+                reply.targets.firstOrNull()?.name ?: "?",
+                reply.gain,
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("floating-threats-reply"),
+        )
+    }
+    model.vulnerableAfterBest.maxByOrNull { it.expectedGain }?.let { piece ->
+        Text(
+            stringResource(
+                R.string.floating_vulnerable,
+                model.bestMoveSan ?: "?",
+                pieceName(piece.piece.type),
+                piece.square.name,
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("floating-vulnerable"),
+        )
+    }
+}
+
+@Composable
+private fun pieceName(type: PieceType): String = stringResource(pieceNameResource(type))
+
+private fun pieceNameResource(type: PieceType): Int = when (type) {
+    PieceType.PAWN -> R.string.piece_pawn
+    PieceType.KNIGHT -> R.string.piece_knight
+    PieceType.BISHOP -> R.string.piece_bishop
+    PieceType.ROOK -> R.string.piece_rook
+    PieceType.QUEEN -> R.string.piece_queen
+    PieceType.KING -> R.string.piece_king
+}
+
+@Composable
+private fun qualityName(quality: MoveQuality): String = stringResource(qualityResource(quality))
+
+private fun qualityResource(quality: MoveQuality): Int = when (quality) {
+    MoveQuality.BEST -> R.string.quality_best
+    MoveQuality.EXCELLENT -> R.string.quality_excellent
+    MoveQuality.GOOD -> R.string.quality_good
+    MoveQuality.BOOK -> R.string.quality_book
+    MoveQuality.INACCURACY -> R.string.quality_inaccuracy
+    MoveQuality.MISTAKE -> R.string.quality_mistake
+    MoveQuality.BLUNDER -> R.string.quality_blunder
 }
 
 @Composable

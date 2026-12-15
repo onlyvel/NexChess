@@ -59,6 +59,21 @@ internal fun BoardArrows(
             val color = if (arrow.best) BestColor else AlternativeColor
             drawLine(color, start, neck, width, StrokeCap.Butt)
             drawPath(head, color)
+
+            // The rest of the line the engine expects, faint and without a head, so
+            // the recommended move itself stays the clearest thing on the board.
+            val followColor = color.copy(alpha = 0.32f)
+            var followFrom = arrow.move.to
+            for (next in arrow.continuation) {
+                drawLine(
+                    followColor,
+                    centre(followFrom),
+                    centre(next.to),
+                    width * 0.5f,
+                    StrokeCap.Round,
+                )
+                followFrom = next.to
+            }
         }
     }
 }

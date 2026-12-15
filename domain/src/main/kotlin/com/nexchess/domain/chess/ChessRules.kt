@@ -49,6 +49,42 @@ object ChessRules {
             slidingAttack(diagonalSteps, PieceType.BISHOP)
     }
 
+    /**
+     * The squares holding a [by] piece that attacks [target]. It answers the same
+     * question as [isAttacked] but names the attackers, which is what threat
+     * detection has to show; the boolean version stays as the fast path for
+     * move generation, so legality checking does not allocate.
+     */
+    fun attackersOf(position: Position, target: Square, by: PieceColor): List<Square> {
+        val attackers = mutableListOf<Square>()
+        fun holds(square: Square?, type: PieceType) =
+            square != null && position[square] == Piece(by, type)
+
+        val pawnRank = if (by == PieceColor.WHITE) -1 else 1
+        for (fileDelta in listOf(-1, 1)) {
+            val from = target.offset(fileDelta, pawnRank)
+            if (holds(from, PieceType.PAWN)) attackers += from!!
+        }
+        for ((f, r) in knightSteps) {
+            val from = target.offset(f, r)
+            if (holds(from, PieceType.KNIGHT)) attackers += from!!
+        }
+        for ((f, r) in allSteps) {
+            val from = target.offset(f, r)
+            if (holds(from, PieceType.KING)) attackers += from!!
+        }
+        fun slidingAttack(steps: List<Pair<Int, Int>>, type: PieceType) {
+            for ((f, r) in steps) {
+                var square = target.offset(f, r)
+                while (square != null && position[square] == null) square = square.offset(f, r)
+                if (holds(square, type) || holds(square, PieceType.QUEEN)) attackers += square!!
+            }
+        }
+        slidingAttack(straightSteps, PieceType.ROOK)
+        slidingAttack(diagonalSteps, PieceType.BISHOP)
+        return attackers
+    }
+
     private fun pseudoLegalMoves(position: Position): List<Move> = buildList {
         for (from in Square.all) {
             val piece = position[from] ?: continue

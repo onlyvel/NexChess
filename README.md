@@ -20,9 +20,22 @@ A native Android chess analysis application, built with Kotlin and Jetpack Compo
 - Offline Stockfish 19 analysis: best move, evaluation, depth, mate scores,
   Multi-PV lines and arrows on the board, following the position as it changes
 - Settings for depth, number of lines and thinking time
+- Threat detection read from the chess rules rather than from the engine: the pieces the
+  opponent can win material from now, whether a capture can be answered by a capture back
+  and what the exchange wins, which pieces attack your king, and the opponent replies that
+  would win material one move later. It is available before the first search result,
+  because it never waits for the engine.
+- A verdict for the move you played - Best, Excellent, Good, Book, Inaccuracy, Mistake or
+  Blunder - from comparing the engine's evaluation of the position before it with the
+  evaluation of the position it produced. A move is only judged when both searches reached
+  the configured minimum depth.
+- Arrows that carry the rest of the line: the continuation the engine expects after a
+  recommended move is drawn as a faint trail, and every arrow and continuation move is
+  checked against the legal moves of the position on the board.
 - Floating analysis window (Settings, "Floating analysis"): a compact or expanded window
-  over other apps showing the engine's best move, evaluation, depth and forced-mate
-  information, with green best-move and yellow alternative arrows on an expanded board.
+  over other apps showing the engine's best move, evaluation, depth, forced-mate
+  information, the verdict for the move you last played and the threats in the position,
+  with green best-move and yellow alternative arrows on an expanded board.
   It analyses only the NexChess board or a FEN you type on the Analysis screen. It does
   not read the screen or other apps, and never starts by itself.
 
@@ -36,8 +49,10 @@ notification is visible). The app has no internet permission.
 
 ## Not implemented yet
 
-Safe move evaluation, threat detection, saved history and screenshot import. The current game is held in memory and is lost when Android ends
-the app process.
+Saved history and screenshot import. The current game is held in memory and is lost when
+Android ends the app process, and the move review of the current game goes with it. The
+move quality thresholds are stored and honoured, but there is no settings control for them
+yet; they are written through `SettingsRepository.setMoveQualityThresholds`.
 
 ## Install and try the engine
 
@@ -125,6 +140,40 @@ cannot crash the app. The neural network ships once in the assets.
 One process and one search exist at a time. A search ends at the depth or time
 limit, is cancelled when the position changes, and the engine is shut down when the
 app leaves the foreground. Threads are half the CPU cores, at most four.
+
+## Move review and threats
+
+`ThreatReport` reads the position with the same legal move generator the board uses, so
+every line it produces is a chess fact about the position on the board: the pieces the
+other side can capture right now, whether a capture can be answered by a capture back (and
+what that exchange is worth), how many pieces attack the king, and the opponent replies
+that win material one move later. It is not engine output and it does not wait for the
+search, which is why the floating window can show it before the first result arrives. The
+king is never listed as a piece that can be taken, a reply that only repeats a threat
+already on the board is not presented as a new one, and a candidate move that is not legal
+here is refused instead of being given invented threats.
+
+`MoveClassifier` judges the move that produced the position now on the board by comparing
+the mover's evaluation of the position before it with the evaluation of the position it
+produced. The engine reports the second one from the side that is to move after the move,
+so it is flipped back to the mover's point of view before the two are compared; a mate
+score is kept as a mate instead of being turned into a number. The ladder lives in
+`MoveQualityThresholds` - Best for the engine's own move, then Excellent (20 cp given away),
+Good (50), Inaccuracy (100), Mistake (200), Blunder (more) - and is persisted, normalised
+so an edited setting cannot invert it. A verdict is only produced when both searches
+reached `minimumDepth` (12 by default), and the shallower of the two depths is stored with
+the verdict as the evidence behind it.
+
+The built-in `OpeningBook` knows four positions - the starting position, and the positions
+after 1.e4, 1.d4 and 1.e4 e5 - and calls only moves it lists Book; every later move is
+judged from the engine alone. `MoveReview` keeps the verdicts of the moves on the board in
+memory and drops the ones for moves that are taken back or reset away.
+
+Limits worth knowing: threat detection is one move deep, so a fork that needs a quiet move
+first is not seen; the material values are the usual 1/3/3/5/9 approximations; the
+decline-or-recapture test looks at one capture and one capture back rather than at longer
+sequences; dangerous replies are reported at most three at a time, sorted by what they win;
+and a verdict depends on how deep the two searches really went, which the window shows.
 
 ## Extension points
 
