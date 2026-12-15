@@ -51,9 +51,9 @@ the app process.
 ## Get the APK
 
 Open the [Actions tab](https://github.com/kaeldev55/NexChess/actions/workflows/android-build.yml),
-select a successful run and download `nexchess-debug-apk` under **Artifacts** (sign-in
-required). The download is `app-debug.apk` itself — there is no ZIP to extract — so it
-installs directly on Android 10 (API 29) or newer.
+select a successful run and download `app-debug.apk` under **Artifacts** (sign-in
+required). The download is the APK itself — there is no ZIP to extract — so it installs
+directly on Android 10 (API 29) or newer.
 
 CI signs every APK with `apksigner` from the Android build-tools (`scripts/sign-apk.sh`):
 zipalign, then `apksigner sign`, then `apksigner verify --print-certs`. Without a keystore

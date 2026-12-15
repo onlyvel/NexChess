@@ -83,11 +83,11 @@ jobs:
           echo "size=$(stat -c %s "$apk")" >> "$GITHUB_OUTPUT"
 
       # Uploaded as-is with archive: false, so the artifact is the APK itself:
-      # the download is app-debug.apk, with no ZIP to extract.
+      # with no archive there is no wrapper name to set, GitHub names the artifact
+      # after the file, and the download is app-debug.apk with nothing to extract.
       - name: Upload the signed APK
         uses: actions/upload-artifact@v7
         with:
-          name: nexchess-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           archive: false
           if-no-files-found: error
@@ -161,7 +161,7 @@ jobs:
         uses: actions/checkout@v6
       - name: Verify the APK artifact
         shell: bash
-        run: scripts/verify-direct.sh nexchess-debug-apk "${{ needs.build.outputs.apk_sha256 }}" "${{ needs.build.outputs.apk_size }}"
+        run: scripts/verify-direct.sh app-debug.apk "${{ needs.build.outputs.apk_sha256 }}" "${{ needs.build.outputs.apk_size }}"
 
   device:
     name: Engine on Android ${{ matrix.api }} emulator
