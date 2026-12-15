@@ -55,8 +55,14 @@ fi
 : "${store_pass:?set NEXCHESS_KEYSTORE_PASSWORD, or NEXCHESS_KEYSTORE_PATH to a keystore}"
 key_pass=${NEXCHESS_KEY_PASSWORD:-$store_pass}
 
+# Gradle already signed the debug output with its own debug key. Signing that file
+# again would leave two signers, so the old signature files are dropped first and
+# zipalign runs on the unsigned copy.
+cp "$apk" "$work/unsigned.apk"
+zip -q -d "$work/unsigned.apk" "META-INF/*.RSA" "META-INF/*.SF" "META-INF/*.MF" "META-INF/*.DSA" > /dev/null 2>&1 || true
+
 # apksigner refuses an unaligned APK, so align first and sign the aligned copy.
-"$zipalign" -f -p 4 "$apk" "$work/aligned.apk"
+"$zipalign" -f -p 4 "$work/unsigned.apk" "$work/aligned.apk"
 "$apksigner" sign \
   --ks "$ks" \
   --ks-key-alias "$alias_name" \
