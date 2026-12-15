@@ -134,6 +134,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write
@@ -157,6 +158,26 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+      # deploy-pages reads the run's artifact list the instant it starts. GitHub's
+      # artifacts API can still be serving the previous list right after the upload
+      # finalises, and the deploy then fails with
+      # "No artifacts named github-pages were found for this workflow run" even though
+      # the artifact is there. Wait until the artifact is actually listed.
+      - name: Wait for the uploaded site to be listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+                 --jq '.artifacts[].name' 2>/dev/null | grep -qx github-pages; then
+              echo "the github-pages artifact is visible (attempt $attempt)"
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "::error::the github-pages artifact never became visible"
+          exit 1
 
       - name: Deploy
         id: deployment
