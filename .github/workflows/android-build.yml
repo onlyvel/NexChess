@@ -61,16 +61,11 @@ jobs:
           echo "::notice title=APK::$(du -h "$apk" | cut -f1), contains Stockfish for 3 ABIs and the network"
 
       # apksigner from the Android build-tools signs and aligns the APK, so the file
-      # that is published is signed on purpose, not merely packaged by Gradle. A
-      # keystore in the repository secrets is used when it exists; otherwise the
-      # script generates a throw-away debug keystore.
+      # that is published is signed on purpose, not merely packaged by Gradle. The key
+      # is always the standard Android debug key: no repository secret is read, no
+      # release key is used, and the step fails if the signer is anything else.
       - name: Sign the APK with apksigner
         shell: bash
-        env:
-          NEXCHESS_KEYSTORE_BASE64: ${{ secrets.NEXCHESS_KEYSTORE_BASE64 }}
-          NEXCHESS_KEYSTORE_PASSWORD: ${{ secrets.NEXCHESS_KEYSTORE_PASSWORD }}
-          NEXCHESS_KEY_ALIAS: ${{ secrets.NEXCHESS_KEY_ALIAS }}
-          NEXCHESS_KEY_PASSWORD: ${{ secrets.NEXCHESS_KEY_PASSWORD }}
         run: scripts/sign-apk.sh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Record APK checksum
@@ -170,7 +165,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest supported release and a recent one.
+        # Emulator builds CI runs. The app installs from API 28, so this is a
+        # mileage sample, not the whole supported range.
         api: [29, 35]
 
     steps:

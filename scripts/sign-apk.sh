@@ -3,17 +3,16 @@
 #
 #   sign-apk.sh <apk> [signed-apk]
 #
-# Defaults to signing in place. A keystore passed through the environment is used
-# when it exists, so the same script serves a local build and CI:
+# Defaults to signing in place.
 #
-#   NEXCHESS_KEYSTORE_BASE64   base64 of a .jks/.keystore, as CI secrets deliver it
-#   NEXCHESS_KEYSTORE_PATH     path to a keystore on disk
-#   NEXCHESS_KEYSTORE_PASSWORD store password
-#   NEXCHESS_KEY_ALIAS         key alias
-#   NEXCHESS_KEY_PASSWORD      key password (defaults to the store password)
-#
-# With none of them set it generates a throw-away debug keystore, which keeps a
-# plain `assembleDebug` output installable for testing.
+# The key is always the standard Android debug key - alias androiddebugkey, store
+# and key password android - read from $HOME/.android/debug.keystore, the keystore
+# Gradle itself uses for a debug build. When that file is missing it is generated
+# with those same fixed parameters, so the signing path never depends on repository
+# secrets and a release key can never reach this script. The key material itself is
+# still a debug key generated on the machine, so builds signed on different machines
+# or different CI runs are not signed by the same certificate: uninstall an older
+# build before installing a newer one.
 set -euo pipefail
 
 apk=${1:?usage: sign-apk.sh <apk> [signed-apk]}
@@ -28,32 +27,30 @@ apksigner="$build_tools/apksigner"
 zipalign="$build_tools/zipalign"
 echo "build-tools: $build_tools"
 
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+[ -n "${HOME:-}" ] || { echo "::error::HOME must be set to locate the debug keystore" >&2; exit 1; }
 
 keytool=keytool
 [ -x "${JAVA_HOME:-}/bin/keytool" ] && keytool="$JAVA_HOME/bin/keytool"
 
-alias_name=${NEXCHESS_KEY_ALIAS:-}
-store_pass=${NEXCHESS_KEYSTORE_PASSWORD:-}
-if [ -n "${NEXCHESS_KEYSTORE_BASE64:-}" ]; then
-  ks="$work/keystore.jks"
-  printf '%s' "$NEXCHESS_KEYSTORE_BASE64" | base64 -d > "$ks"
-elif [ -n "${NEXCHESS_KEYSTORE_PATH:-}" ]; then
-  ks="$NEXCHESS_KEYSTORE_PATH"
-else
-  ks="$work/debug.keystore"
-  alias_name=${alias_name:-androiddebugkey}
-  store_pass=${store_pass:-android}
-  "$keytool" -genkeypair -keystore "$ks" -storepass "$store_pass" -keypass "$store_pass" \
+alias_name=androiddebugkey
+store_pass=android
+key_pass=$store_pass
+ks="$HOME/.android/debug.keystore"
+
+# Reuse the standard debug keystore when it is already there (Gradle creates this
+# exact file for a debug build); otherwise create it with the debug key parameters.
+if ! "$keytool" -list -keystore "$ks" -storepass "$store_pass" -alias "$alias_name" > /dev/null 2>&1; then
+  rm -f "$ks"
+  mkdir -p "$(dirname "$ks")"
+  "$keytool" -genkeypair -keystore "$ks" -storepass "$store_pass" -keypass "$key_pass" \
     -alias "$alias_name" -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=Android Debug,O=Android,C=US" > /dev/null
-  echo "no keystore in the environment: generated a debug keystore"
+  echo "generated the standard debug keystore: $ks"
 fi
-[ -f "$ks" ] || { echo "::error::keystore not found: $ks" >&2; exit 1; }
-: "${alias_name:?set NEXCHESS_KEY_ALIAS, or NEXCHESS_KEYSTORE_PATH to a keystore}"
-: "${store_pass:?set NEXCHESS_KEYSTORE_PASSWORD, or NEXCHESS_KEYSTORE_PATH to a keystore}"
-key_pass=${NEXCHESS_KEY_PASSWORD:-$store_pass}
+echo "signing with the debug key: $alias_name"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 
 # Gradle already signed the debug output with its own debug key. Signing that file
 # again would leave two signers, so the old signature files are dropped first and
@@ -72,6 +69,10 @@ zip -q -d "$work/unsigned.apk" "META-INF/*.RSA" "META-INF/*.SF" "META-INF/*.MF" 
   "$work/aligned.apk"
 
 echo "== apksigner verify"
-"$apksigner" verify --verbose --print-certs "$signed"
+certs=$("$apksigner" verify --verbose --print-certs "$signed")
+printf '%s\n' "$certs"
+# The published APK has to carry the debug certificate and nothing else.
+printf '%s\n' "$certs" | grep -q "certificate DN: CN=Android Debug" \
+  || { echo "::error::the APK is not signed with the standard Android debug key" >&2; exit 1; }
 "$zipalign" -c 4 "$signed" && echo "zipalign ok"
-echo "::notice title=Signed APK::$(basename "$signed") is $(stat -c %s "$signed") bytes, signed with $alias_name"
+echo "::notice title=Signed APK::$(basename "$signed") is $(stat -c %s "$signed") bytes, signed with the debug key $alias_name"

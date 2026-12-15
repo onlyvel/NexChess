@@ -68,14 +68,15 @@ yet; they are written through `SettingsRepository.setMoveQualityThresholds`.
 Open the [Actions tab](https://github.com/kaeldev55/NexChess/actions/workflows/android-build.yml),
 select a successful run and download `app-debug.apk` under **Artifacts** (sign-in
 required). The download is the APK itself — there is no ZIP to extract — so it installs
-directly on Android 10 (API 29) or newer.
+directly on Android 9 (API 28) or newer.
 
 CI signs every APK with `apksigner` from the Android build-tools (`scripts/sign-apk.sh`):
-zipalign, then `apksigner sign`, then `apksigner verify --print-certs`. Without a keystore
-in the repository secrets the script generates a fresh debug key per run, so uninstall an
-older build before installing a newer one. Set `NEXCHESS_KEYSTORE_BASE64`,
-`NEXCHESS_KEYSTORE_PASSWORD`, `NEXCHESS_KEY_ALIAS` and `NEXCHESS_KEY_PASSWORD` as secrets
-to sign with your own key instead, which is what you need to update an installed build.
+zipalign, then `apksigner sign`, then `apksigner verify --print-certs`. The key is always
+the standard Android debug key - alias `androiddebugkey`, password `android`, taken from
+`$HOME/.android/debug.keystore` and generated there with those parameters when it is
+missing - and the step fails if the APK comes out signed with anything else. No keystore
+secret is read and no release key is used. A debug key is not the same certificate on every
+machine, so uninstall an older build before installing a newer one.
 
 Each run also uploads `ui-screenshots`: the main screens rendered on the JVM with
 Robolectric at several sizes. They help review layout but do not replace a device test.
