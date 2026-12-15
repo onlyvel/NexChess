@@ -52,8 +52,15 @@ the app process.
 
 Open the [Actions tab](https://github.com/kaeldev55/NexChess/actions/workflows/android-build.yml),
 select a successful run and download `nexchess-debug-apk` under **Artifacts** (sign-in
-required). Unzip it and install the APK on Android 10 (API 29) or newer. Each CI run signs
-with its own debug key, so uninstall an older build before installing a newer one.
+required). The download is `app-debug.apk` itself — there is no ZIP to extract — so it
+installs directly on Android 10 (API 29) or newer.
+
+CI signs every APK with `apksigner` from the Android build-tools (`scripts/sign-apk.sh`):
+zipalign, then `apksigner sign`, then `apksigner verify --print-certs`. Without a keystore
+in the repository secrets the script generates a fresh debug key per run, so uninstall an
+older build before installing a newer one. Set `NEXCHESS_KEYSTORE_BASE64`,
+`NEXCHESS_KEYSTORE_PASSWORD`, `NEXCHESS_KEY_ALIAS` and `NEXCHESS_KEY_PASSWORD` as secrets
+to sign with your own key instead, which is what you need to update an installed build.
 
 Each run also uploads `ui-screenshots`: the main screens rendered on the JVM with
 Robolectric at several sizes. They help review layout but do not replace a device test.
@@ -68,6 +75,13 @@ git clone --recurse-submodules https://github.com/kaeldev55/NexChess
 ./gradlew :app:assembleDebug                      # app/build/outputs/apk/debug/
 ./gradlew :domain:test :engine:test :app:testDebugUnitTest :app:lintDebug
 ./gradlew :app:connectedDebugAndroidTest          # on a device or emulator
+```
+
+`assembleDebug` already signs with the debug key. To sign the built APK explicitly with
+the same tool CI uses, and to check the result:
+
+```bash
+scripts/sign-apk.sh app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The real-engine tests in `:engine` run when `STOCKFISH_PATH` and `STOCKFISH_NET`

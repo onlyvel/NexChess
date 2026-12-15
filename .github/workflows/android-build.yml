@@ -60,29 +60,34 @@ jobs:
           done
           echo "::notice title=APK::$(du -h "$apk" | cut -f1), contains Stockfish for 3 ABIs and the network"
 
+      # apksigner from the Android build-tools signs and aligns the APK, so the file
+      # that is published is signed on purpose, not merely packaged by Gradle. A
+      # keystore in the repository secrets is used when it exists; otherwise the
+      # script generates a throw-away debug keystore.
+      - name: Sign the APK with apksigner
+        shell: bash
+        env:
+          NEXCHESS_KEYSTORE_BASE64: ${{ secrets.NEXCHESS_KEYSTORE_BASE64 }}
+          NEXCHESS_KEYSTORE_PASSWORD: ${{ secrets.NEXCHESS_KEYSTORE_PASSWORD }}
+          NEXCHESS_KEY_ALIAS: ${{ secrets.NEXCHESS_KEY_ALIAS }}
+          NEXCHESS_KEY_PASSWORD: ${{ secrets.NEXCHESS_KEY_PASSWORD }}
+        run: scripts/sign-apk.sh app/build/outputs/apk/debug/app-debug.apk
+
       - name: Record APK checksum
         id: apk
         shell: bash
         run: |
-          apk=$(ls app/build/outputs/apk/debug/*.apk)
-          test "$(ls app/build/outputs/apk/debug/*.apk | wc -l)" = 1
+          apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -tq "$apk"
           echo "sha256=$(sha256sum "$apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "size=$(stat -c %s "$apk")" >> "$GITHUB_OUTPUT"
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v6
-        with:
-          name: nexchess-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
-      # The same APK again, uploaded as-is: the download is the .apk itself, with no
-      # ZIP to extract (GitHub names it after the file: app-debug.apk). Use this one on a
-      # phone whose file manager cannot unzip the other.
-      - name: Upload debug APK without zipping
+      # Uploaded as-is with archive: false, so the artifact is the APK itself:
+      # the download is app-debug.apk, with no ZIP to extract.
+      - name: Upload the signed APK
         uses: actions/upload-artifact@v7
         with:
+          name: nexchess-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           archive: false
           if-no-files-found: error
@@ -139,9 +144,10 @@ jobs:
           path: app/build/outputs/ui-screenshots/
           if-no-files-found: warn
 
-  # Downloads the artifact exactly as a user does and tests the archive and the APK in it.
+  # Downloads the artifact exactly as a user does and checks that the bytes are the
+  # signed APK that was built, with no archive in between.
   verify-artifact:
-    name: Verify downloaded APK artifact
+    name: Verify the published APK
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -153,12 +159,9 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v6
-      - name: Verify the zip and the APK
+      - name: Verify the APK artifact
         shell: bash
-        run: scripts/verify-artifact.sh nexchess-debug-apk "${{ needs.build.outputs.apk_sha256 }}" "${{ needs.build.outputs.apk_size }}"
-      - name: Verify the direct (non-zipped) APK
-        shell: bash
-        run: scripts/verify-direct.sh app-debug.apk "${{ needs.build.outputs.apk_sha256 }}" "${{ needs.build.outputs.apk_size }}"
+        run: scripts/verify-direct.sh nexchess-debug-apk "${{ needs.build.outputs.apk_sha256 }}" "${{ needs.build.outputs.apk_size }}"
 
   device:
     name: Engine on Android ${{ matrix.api }} emulator
